@@ -1,0 +1,105 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: provision-gke-cluster
+  title: Provision GKE Cluster
+  description: Deploy a new GKE cluster using Crossplane
+spec:
+  owner: user:guest
+  type: service
+  parameters:
+    - title: Choose Repo Location
+      required: 
+        - host
+        - owner
+        - repo
+      properties:
+        host:
+          title: Host
+          type: string
+          description: The host where the repository will be created
+          enum: 
+           - github.com 
+           - gitlab.com
+        owner:
+          title: Owner
+          type: string
+          description: The organitization, user or project that this repo will belong to
+        repo:
+          title: Repository
+          type: string
+          descriptionn: The name of the repository
+    - title: Basic GKE Cluster Configuration
+      required: 
+        - clusterName
+        - region
+        - machineType
+        - nodeCount
+      properties:
+        clusterName:
+          title: Cluster Name
+          type: string
+          description: The name of your GKE cluster
+          ui:autofocus: true
+        region:
+          title: Region
+          type: string
+          description: The region where the cluster will be deployed
+          enum: 
+           - us-central1
+           - us-central1-a
+           - us-east1
+           - europe-west1
+        machineType:
+          title: Machine Type
+          type: string
+          description: The type of machine to deploy the cluster nodes
+          enum: 
+            - e2-small
+            - e2-medium
+            - n1-standard-1
+        nodeCount:
+          title: Node Count
+          type: number
+          decription: The number of nodes per AZ
+          enum: 
+          - 1
+          - 2
+          - 3
+  steps:
+    - id: fetch-base
+      name: Fetch Skeleton
+      action: fetch:template
+      input:
+        url: ./content
+        values:
+          repo: ${{ parameters.repo }}
+          owner: ${{ parameters.owner }}
+          clusterName: ${{ parameters.clusterName }}
+          region: ${{ parameters.region }}
+          machineType: ${{ parameters.machineType }}
+          nodeCount: ${{ parameters.nodeCount | string }}
+    - id: publish
+      name: Publish to Git
+      action: publish:github
+      input:
+        repoUrl: github.com?owner=${{ parameters.owner }}&repo=${{ parameters.repo }}
+        defaultBranch: main  
+    - id: github-action
+      name: Trigger GitHub Action
+      action: github:actions:dispatch
+      input:
+        workflowId: deploy_with_argocd.yaml
+        repoUrl: 'github.com?repo=crossplane-gke&owner=${{ parameters.owner }}'
+        branchOrTagName: 'main'
+        workflowInputs:
+          clusterName: ${{ parameters.clusterName }}
+          region: ${{ parameters.region }}
+          machineType: ${{ parameters.machineType }}
+          nodeCount: ${{ parameters.nodeCount | string}}
+          repoURLforArgo: ${{ steps['publish'].output.remoteUrl }}
+
+  output:
+    links:
+      - title: Repository
+        url: ${{ steps['publish'].output.remoteUrl }}
