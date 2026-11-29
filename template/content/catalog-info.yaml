@@ -1,0 +1,12 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ${{ values.repo | dump }}
+  namespace: default
+  annotations:
+    github.com/project-slug: ${{ values.owner }}/crossplane-gke
+  description: GKE cluster ${{ values.clusterName }}
+spec:
+  type: service
+  owner: user:guest
+  lifecycle: experimental
